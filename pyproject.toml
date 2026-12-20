@@ -1,0 +1,56 @@
+[project]
+name = "neural-rendering-sandbox"
+version = "0.1.0"
+description = "This project is a sandbox for me to learn and experiment with Neural Rendering techniques."
+requires-python = ">=3.12"
+dependencies = ["matplotlib>=3.11.2", "numpy>=1.26", "slangpy>=0.43.1"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["source", "tests", "."]
+exclude = [
+  ".venv",
+  "build",
+  "dist",
+  ".ruff_cache",
+  "__pycache__",
+  # Don't scan shaders
+  "*.slang",
+  "*.slangh",
+  "*.hlsl",
+  "*.glsl",
+]
+
+[tool.ruff.lint]
+# E/F : pycodestyle + Pyflakes
+# I   : isort
+# B   : flake8-bugbear
+# UP  : pyupgrade
+# SIM : flake8-simplify
+# NPY : NumPy
+select = ["E", "F", "I", "B", "UP", "SIM", "NPY"]
+ignore = [
+  "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["neural_rendering_sandbox"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
