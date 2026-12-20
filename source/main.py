@@ -25,82 +25,57 @@ module = spy.Module.load_from_file(
 )
 
 # Create the data
-DATASET_SIZE = 1024
+TARGETS_SIZE: int = 1024
 
-NdotL = rng.random(size=(DATASET_SIZE,), dtype=np.float32)
+NdotL = spy.Tensor.from_numpy(device, rng.random(size=(TARGETS_SIZE,), dtype=np.float32))
 
-albedo = 0.8
-light_intensity = 1.0
+albedo: float = 0.8
+light_intensity: float = 1.0
 
-targets = module.intensity(
-    albedo=albedo,
-    light_intensity=light_intensity,
-    ndotl=NdotL,
-    _result="numpy",
-)
-
-
-def mse_finite_difference_gradients(weights: spy.Tensor, input, reference, epsilon):
-    squared_error = module.squared_error(weights, input, reference, _result="numpy")
-    loss = np.mean(squared_error, axis=0)
-
-    values = module.dif_squared_error(weights, input, reference, epsilon, _result="numpy")
-    losses_plus, losses_minus = np.mean(values, axis=0)
-
-    gradient = (losses_plus - losses_minus) / (2 * epsilon)
-
-    return loss, gradient
-
-
-def mse_gradients(weights: spy.Tensor, input, reference):
-    squared_error = module.squared_error(weights, input, reference, _result="numpy")
-    loss = np.mean(squared_error, axis=0)
-
-    derived_errors = module.derived_squared_error(weights, input, reference, _result="numpy")
-    gradient = np.mean(derived_errors, axis=0)
-
-    return loss, gradient
-
-
-def update_weights(weights: spy.Tensor, gradient, learning_rate):
-    return module.update_weight(weights, gradient, learning_rate, _result="tensor")
-
+targets: spy.Tensor = module.intensity(albedo, light_intensity, NdotL)
 
 loss_history = []
 
 epsilon = 0.001
 learning_rate = 0.95
+iteration_count = 10
 
 weights = spy.Tensor.from_numpy(device, np.array([0.1, 0.9], dtype=np.float32))
 
-use_derivate = True
+for _ in range(0, iteration_count):
+    weights = weights.with_grads()
 
-for _ in range(0, 30):
-    if not use_derivate:
-        loss, gradient = mse_finite_difference_gradients(
-            weights=weights,
-            input=NdotL,
-            reference=targets,
-            epsilon=epsilon,
-        )
-    else:
-        loss, gradient = mse_gradients(
-            weights=weights,
-            input=NdotL,
-            reference=targets,
-        )
+    predictions = module.predict(weights, NdotL)
+    predictions = predictions.with_grads()
 
-    weights = update_weights(weights, gradient, learning_rate=learning_rate)
+    # Forward pass
+    errors = module.squared_error(predictions, targets)
+    errors = errors.with_grads()
+
+    loss = np.mean(errors.to_numpy())
+
+    # Backward of the mean reduction
+    batch_size = errors.shape[0]
+    d_loss_d_errors = np.full(errors.shape, 1.0 / batch_size, dtype=np.float32)
+    errors.grad.copy_from_numpy(d_loss_d_errors)
+
+    # Backward of squared_error and intensity
+    module.squared_error.bwds(predictions, targets, _result=errors)
+    module.predict.bwds(weights, NdotL, _result=predictions)
+
+    # Update weights
+    weights = module.update_weight(weights, weights.grad, learning_rate)
+
     loss_history.append(loss)
 
-predictions = module.intensity(
-    albedo=weights[0],
-    light_intensity=weights[1],
-    ndotl=NdotL,
-    _result="numpy",
-)
 
-order = np.argsort(NdotL)
+predictions: spy.Tensor = module.predict(weights, NdotL)
+
+NdotL_np = NdotL.to_numpy()
+predictions_np = predictions.to_numpy()
+targets_np = targets.to_numpy()
+
+order = np.argsort(NdotL_np)
 
 fig, (ax_loss, ax_comp) = plt.subplots(1, 2, figsize=(10, 4))
 
@@ -108,8 +83,8 @@ ax_loss.plot(loss_history)
 ax_loss.set_title("Loss")
 ax_loss.set_xlabel("Iteration")
 
-ax_comp.scatter(NdotL, targets, s=8, alpha=0.4, label="Targets")
-ax_comp.plot(NdotL[order], predictions[order], color="tab:orange", label="Predictions")
+ax_comp.scatter(NdotL_np, targets_np, s=8, alpha=0.4, label="Targets")
+ax_comp.plot(NdotL_np[order], predictions_np[order], color="tab:orange", label="Predictions")
 ax_comp.set_title("Intensities")
 ax_comp.set_xlabel("Input")
 ax_comp.legend()
