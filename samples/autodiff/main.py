@@ -1,27 +1,20 @@
-import pathlib
-
 import matplotlib.pyplot as plt
 import numpy as np
 import slangpy as spy
 
-SHADERS_DIR = "shaders"
-SEED = 7
+import settings as settings
 
-CURRENT_PATH = pathlib.Path(__file__)
-PROJECT_PATH = CURRENT_PATH.parent.parent
-SHADERS_PATH = PROJECT_PATH / SHADERS_DIR
-
-rng = np.random.default_rng(SEED)
+rng = np.random.default_rng(settings.SEED)
 
 # Create a SlangPy device; it will look in the local folder for any Slang includes
 device = spy.create_device(
-    include_paths=[SHADERS_PATH.absolute()],
+    include_paths=[settings.SHADERS_PATH.absolute()],
 )
 
 # Load the albedo_recovery module
 module = spy.Module.load_from_file(
     device=device,
-    path="albedo_recovery.slang",
+    path="autodiff/autodiff.slang",
 )
 
 # Create the data
